@@ -1,0 +1,263 @@
+// OlyxMedia — Prisma schema
+// Models: User, Post, Service, Industry, Location, Portfolio, CaseStudy,
+// Testimonial, Client, FAQ, Redirect, SiteSetting, Lead, NewsletterSubscriber
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------------------
+// Auth / Users
+// ---------------------------------------------------------------------------
+
+enum Role {
+  ADMIN
+  EDITOR
+}
+
+model User {
+  id                String    @id @default(cuid())
+  name              String
+  email             String    @unique
+  passwordHash      String
+  role              Role      @default(EDITOR)
+  mustChangePassword Boolean  @default(false)
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  posts             Post[]
+}
+
+// ---------------------------------------------------------------------------
+// Content status shared by most editable content types
+// ---------------------------------------------------------------------------
+
+enum ContentStatus {
+  DRAFT
+  SCHEDULED
+  PUBLISHED
+}
+
+// ---------------------------------------------------------------------------
+// Blog
+// ---------------------------------------------------------------------------
+
+model Post {
+  id            String        @id @default(cuid())
+  title         String
+  slug          String        @unique
+  excerpt       String?
+  content       String        // rich text HTML from Tiptap
+  coverImageUrl String?
+  status        ContentStatus @default(DRAFT)
+  scheduledAt   DateTime?
+  publishedAt   DateTime?
+
+  metaTitle       String?
+  metaDescription String?
+
+  authorId String?
+  author   User?  @relation(fields: [authorId], references: [id], onDelete: SetNull)
+
+  categories PostCategory[]
+  tags       PostTag[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status, scheduledAt])
+}
+
+model Category {
+  id    String @id @default(cuid())
+  name  String @unique
+  slug  String @unique
+  posts PostCategory[]
+}
+
+model PostCategory {
+  postId     String
+  categoryId String
+  post       Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  category   Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@id([postId, categoryId])
+}
+
+model Tag {
+  id    String @id @default(cuid())
+  name  String @unique
+  slug  String @unique
+  posts PostTag[]
+}
+
+model PostTag {
+  postId String
+  tagId  String
+  post   Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  tag    Tag  @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([postId, tagId])
+}
+
+// ---------------------------------------------------------------------------
+// Services / Industries / Locations (for the service x industry x city matrix)
+// ---------------------------------------------------------------------------
+
+model Service {
+  id              String        @id @default(cuid())
+  name            String
+  slug            String        @unique
+  summary         String?
+  content         String?
+  iconName        String?
+  status          ContentStatus @default(DRAFT)
+  metaTitle       String?
+  metaDescription String?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+}
+
+model Industry {
+  id              String        @id @default(cuid())
+  name            String
+  slug            String        @unique
+  summary         String?
+  content         String?
+  status          ContentStatus @default(DRAFT)
+  metaTitle       String?
+  metaDescription String?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+}
+
+model Location {
+  id              String        @id @default(cuid())
+  city            String
+  slug            String        @unique
+  summary         String?
+  status          ContentStatus @default(DRAFT)
+  metaTitle       String?
+  metaDescription String?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+}
+
+// ---------------------------------------------------------------------------
+// Portfolio / Case studies / Testimonials / Clients
+// ---------------------------------------------------------------------------
+
+model Portfolio {
+  id          String   @id @default(cuid())
+  title       String
+  slug        String   @unique
+  summary     String?
+  imageUrl    String?
+  clientName  String?
+  status      ContentStatus @default(DRAFT)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model CaseStudy {
+  id          String   @id @default(cuid())
+  title       String
+  slug        String   @unique
+  summary     String?
+  content     String?
+  metricsNote String?  // e.g. "Verified results, see /admin for source" — no fabricated numbers
+  status      ContentStatus @default(DRAFT)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Testimonial {
+  id           String   @id @default(cuid())
+  authorName   String
+  authorTitle  String?
+  companyName  String?
+  quote        String
+  isVerified   Boolean  @default(false)
+  status       ContentStatus @default(DRAFT)
+  createdAt    DateTime @default(now())
+}
+
+enum ClientTier {
+  VERIFIED
+  PORTFOLIO
+  PARTNER
+  BRAND_WE_ADMIRE
+}
+
+model Client {
+  id        String     @id @default(cuid())
+  name      String
+  logoUrl   String
+  websiteUrl String?
+  tier      ClientTier
+  createdAt DateTime   @default(now())
+}
+
+model FAQ {
+  id        String   @id @default(cuid())
+  question  String
+  answer    String
+  category  String?
+  order     Int      @default(0)
+  createdAt DateTime @default(now())
+}
+
+// ---------------------------------------------------------------------------
+// Leads / Newsletter / Redirects / Settings
+// ---------------------------------------------------------------------------
+
+enum LeadStatus {
+  NEW
+  CONTACTED
+  QUALIFIED
+  WON
+  LOST
+}
+
+model Lead {
+  id        String     @id @default(cuid())
+  name      String
+  email     String
+  phone     String?
+  message   String
+  source    String?
+  status    LeadStatus @default(NEW)
+  createdAt DateTime   @default(now())
+}
+
+model NewsletterSubscriber {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  createdAt DateTime @default(now())
+}
+
+model Redirect {
+  id          String   @id @default(cuid())
+  fromPath    String   @unique
+  toPath      String
+  permanent   Boolean  @default(true)
+  createdAt   DateTime @default(now())
+}
+
+model SiteSetting {
+  id                 String  @id @default(cuid())
+  siteName           String  @default("OlyxMedia")
+  contactEmail       String?
+  contactPhone       String?
+  addressLine        String?
+  googleMapsEmbedUrl String?
+  facebookUrl        String?
+  instagramUrl       String?
+  linkedinUrl        String?
+  updatedAt          DateTime @updatedAt
+}
